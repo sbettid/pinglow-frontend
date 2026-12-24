@@ -1,176 +1,158 @@
 <template>
-    <div class="no-performance-data" v-if="Object.keys(props.data.datasets).length === 0">
-      No performance data available.
+  <div class="perf">
+    <div v-if="props.data.datasets.length > 0" class="perf-toolbar">
+      <div class="ranges" role="tablist" aria-label="Time range">
+        <button
+          v-for="r in RANGES"
+          :key="r.label"
+          class="range"
+          :class="{ active: range === r.label }"
+          role="tab"
+          :aria-selected="range === r.label"
+          @click="range = r.label"
+        >{{ r.label }}</button>
+      </div>
+      <button class="btn ghost reset" :disabled="!zoomed" @click="resetZoom">
+        <v-icon icon="mdi-magnify-minus-outline" size="16" /> Reset zoom
+      </button>
     </div>
-    <div v-else class="chart-container">
-      <Line ref="lineChart" :data="props.data" :options="chartOptions" :plugins="[firstZoomPlugin]" />
+    <div v-if="visibleDatasets.length === 0" class="perf-empty">
+      <v-icon icon="mdi-chart-line-variant" size="28" />
+      <span v-if="props.data.datasets.length === 0">This check reports no performance data.</span>
+      <span v-else>No data points in the selected range.</span>
     </div>
+    <div v-else class="perf-canvas">
+      <Line ref="lineChart" :data="{ datasets: visibleDatasets }" :options="chartOptions" />
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { Line, type ChartComponentRef } from 'vue-chartjs'
 import {
-  Chart as ChartJS,
-  Title,
-  Tooltip,
-  Legend,
-  LineElement,
-  PointElement,
-  LinearScale,
-  TimeScale,
-  CategoryScale,
-  type ChartData,
-  type Point
+  Chart as ChartJS, Tooltip, Legend, LineElement, PointElement, LinearScale, TimeScale, Filler,
+  type ChartData, type ChartOptions, type Point,
 } from 'chart.js'
-import type { Chart, ChartOptions } from 'chart.js';
-import zoomPlugin from 'chartjs-plugin-zoom';
+import zoomPlugin from 'chartjs-plugin-zoom'
 import 'chartjs-adapter-date-fns'
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue'
+import { formatMetric, metricUnit } from '@/utils/units'
 
-ChartJS.register(
-  Title,
-  Tooltip,
-  Legend,
-  LineElement,
-  PointElement,
-  LinearScale,
-  TimeScale,
-  CategoryScale,
-  zoomPlugin
-)
+ChartJS.register(Tooltip, Legend, LineElement, PointElement, LinearScale, TimeScale, Filler, zoomPlugin)
 
-const props = defineProps<{
-  data: ChartData<'line', Point[], unknown>}>();
+const props = defineProps<{ data: ChartData<'line', Point[], unknown> }>()
 
+const RANGES = [
+  { label: '1h', ms: 3600e3 },
+  { label: '6h', ms: 6 * 3600e3 },
+  { label: '24h', ms: 24 * 3600e3 },
+  { label: '7d', ms: 7 * 24 * 3600e3 },
+  { label: 'All', ms: Infinity },
+]
+const range = ref('24h')
+const zoomed = ref(false)
+const lineChart = ref<ChartComponentRef<'line'> | null>(null)
 
-const pointData = computed(() => { 
-  return props.data.datasets.flatMap(dataset => dataset.data.map(point => point.y));
+const visibleDatasets = computed(() => {
+  const ms = RANGES.find(r => r.label === range.value)?.ms ?? Infinity
+  const since = Date.now() - ms
+  return props.data.datasets
+    .map(d => ({
+      ...d,
+      data: [...d.data].filter(p => (p.x as number) >= since).sort((a, b) => (a.x as number) - (b.x as number)),
+      borderWidth: 1.5,
+      pointRadius: 0,
+      pointHoverRadius: 3,
+    }))
+    .filter(d => d.data.length > 0)
 })
 
-const min = computed(() => {
-  const numbers = pointData.value.filter((n): n is number => n !== null);
-  return Math.min(...numbers);
-});
+watch(range, () => { zoomed.value = false })
 
-const max = computed(() => {
-  const numbers = pointData.value.filter((n): n is number => n !== null);
-  return Math.max(...numbers);
-});
-
-
-const lineChart = ref<ChartComponentRef<'line'> | null>(null);
-
-let firstZoom = false;
-
-const firstZoomPlugin = {
-    id: 'custom_canvas_background_color',
-      afterDatasetsDraw(
-        _chart: Chart,
-        _args: { /* args object, usually empty */ },
-        _options: any,
-        _cancelable: boolean
-      ) {
-        if (firstZoom) return;
-        zoomToLastPercent(0.1);
-    }
-};
+function css(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
 
 const chartOptions = computed<ChartOptions<'line'>>(() => {
+  const grid = css('--border')
+  const text = css('--text-3')
   return {
-  responsive: true,
-  maintainAspectRatio: false,
-  scales: {
-    x: {
-      type: 'time',
-      time: {
-        unit: 'minute',
-        tooltipFormat: 'PPpp',
-        displayFormats: {
-          minute: 'MMM d, HH:mm',
-        },
-
-      },
-      title: {
-        display: true,
-        text: 'Timestamp'
-      }
-    },
-    y: {
-      title: {
-        display: true,
-        text: 'Performance'
-      },
-      min: min.value - (min.value * 0.025),
-      max: max.value + (max.value * 0.025),
-    }
-  },
-    plugins: {
-    zoom: {
-      limits: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    interaction: { mode: 'index', intersect: false },
+    scales: {
       x: {
-        min: 'original',
-        max: 'original',
-        minRange: 10 // Prevent zooming in too far
+        type: 'time',
+        grid: { color: grid, drawTicks: false },
+        border: { display: false },
+        ticks: { color: text, maxRotation: 0, autoSkipPadding: 24, padding: 6, font: { size: 11 } },
+        time: { tooltipFormat: 'PP HH:mm:ss', displayFormats: { minute: 'HH:mm', hour: 'HH:mm', day: 'MMM d' } },
       },
       y: {
-        min: 'original',
-        max: 'original',
-        minRange: 5
-      }
-    },
-      zoom: {
-        wheel: {
-          enabled: true 
+        grace: '10%',
+        grid: { color: grid, drawTicks: false },
+        border: { display: false },
+        ticks: {
+          color: text, padding: 8, font: { size: 11 }, maxTicksLimit: 6,
+          callback: (v: string | number) => {
+            const units = new Set(props.data.datasets.map(d => metricUnit(String(d.label))))
+            return units.size === 1 ? formatMetric(Number(v), String(props.data.datasets[0]?.label)) : v
+          },
         },
-        pinch: {
-          enabled: true
-        },
-        mode: 'x'
       },
-      pan: {
-        enabled: true,
-        mode: 'x'
-      }
-    }
+    },
+    plugins: {
+      legend: {
+        position: 'bottom',
+        align: 'start',
+        labels: { color: css('--text-2'), boxWidth: 10, boxHeight: 2, padding: 14, font: { size: 12 } },
+      },
+      tooltip: {
+        backgroundColor: css('--surface'),
+        borderColor: css('--border-strong'),
+        borderWidth: 1,
+        titleColor: css('--text'),
+        bodyColor: css('--text-2'),
+        padding: 10,
+        boxWidth: 8,
+        boxHeight: 8,
+        callbacks: {
+          label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
+            ` ${ctx.dataset.label}: ${formatMetric(ctx.parsed.y, ctx.dataset.label)}`,
+        },
+      },
+      zoom: {
+        limits: { x: { min: 'original', max: 'original', minRange: 60e3 } },
+        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x', onZoomComplete: () => { zoomed.value = true } },
+        pan: { enabled: true, mode: 'x', onPanComplete: () => { zoomed.value = true } },
+      },
+    },
   }
-}
-});
+})
 
-function zoomToLastPercent(percent: number) {
-  const chart = lineChart.value?.chart;
-
-  if (!chart) return;
-
-  const xScale = chart.scales['x'];
-  if (!xScale) return;
-
-  const fullMin = xScale.min;
-  const fullMax = xScale.max;
-
-  if (fullMin === undefined || fullMax === undefined) return;
-
-  const range = fullMax - fullMin;
-  const newMin = fullMax - range * percent;
-  const newMax = fullMax;
-
-
-  // @ts-ignore: zoomScale is plugin method, not in types
-  chart.zoomScale("x", { min: newMin, max: newMax });
-
-  firstZoom = true;
+function resetZoom() {
+  // @ts-ignore resetZoom comes from chartjs-plugin-zoom
+  lineChart.value?.chart?.resetZoom()
+  zoomed.value = false
 }
 </script>
-<style lang="scss" scoped>
-.no-performance-data {
-  margin-top: 20px;
-  margin-bottom: 20px;
-  text-align: center;
-}
 
-.chart-container {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+<style scoped>
+.perf { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.perf-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ranges { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+.range {
+  height: 26px; padding: 0 10px; border: 0; border-right: 1px solid var(--border);
+  background: var(--surface); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.range:last-child { border-right: 0; }
+.range:hover { color: var(--text); background: var(--row-hover); }
+.range.active { background: var(--row-selected); color: var(--accent); }
+.reset { height: 26px; font-size: 12px; }
+.perf-canvas { position: relative; flex: 1 1 auto; min-height: 240px; }
+.perf-empty {
+  flex: 1 1 auto; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--text-3); border: 1px dashed var(--border-strong); border-radius: var(--radius); font-size: 13px;
 }
 </style>

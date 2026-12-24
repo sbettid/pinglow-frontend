@@ -20,14 +20,14 @@ describe('mapPerformanceData', () => {
                 { x: Date.parse('2026-01-01T00:00:00.000Z'), y: 12 },
                 { x: Date.parse('2026-01-01T00:01:00.000Z'), y: 18 },
             ],
-            borderColor: '#1E88E5',
+            borderColor: '#3b6cff',
             backgroundColor: 'transparent',
-            tension: 0.3,
+            tension: 0,
         });
         expect(datasets[1]).toMatchObject({
             label: 'availability',
             data: [{ x: Date.parse('2026-01-01T00:00:00.000Z'), y: 99 }],
-            borderColor: '#43A047',
+            borderColor: '#14a37f',
         });
     });
 
@@ -37,7 +37,7 @@ describe('mapPerformanceData', () => {
         const first = mapPerformanceData({ '2026-01-01T00:00:00.000Z': { latency: 12 } });
         const second = mapPerformanceData({ '2026-01-01T00:00:00.000Z': { latency: 13 } });
 
-        expect(first[0]?.borderColor).toBe('#1E88E5');
-        expect(second[0]?.borderColor).toBe('#1E88E5');
+        expect(first[0]?.borderColor).toBe('#3b6cff');
+        expect(second[0]?.borderColor).toBe('#3b6cff');
     });
 });

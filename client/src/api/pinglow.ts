@@ -2,7 +2,7 @@ import axios from 'axios';
 import type { Check, CheckHistoryPage, CheckWithStatus } from '@/types/Check'
 import type { PerformanceData } from '@/types/PerformanceData';
 
-const axiosInstance = axios.create({ baseURL: "/api", withCredentials: true });
+const axiosInstance = axios.create({ baseURL: "/api", withCredentials: true, timeout: 20_000 });
 
 export type SessionUser = { user: string; role: 'viewer' | 'operator' | 'admin' };
 

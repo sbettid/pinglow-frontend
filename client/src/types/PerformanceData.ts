@@ -14,21 +14,15 @@ interface PerformanceDataset {
     tension: number;
 }
 
-// Color palette designed for high contrast and accessibility
-// Supports up to 12 distinct metrics with clearly distinguishable colors
 const DISTINCT_COLORS = [
-    '#1E88E5', // Vibrant Blue
-    '#43A047', // Strong Green
-    '#FB8C00', // Bright Orange
-    '#E53935', // Bold Red
-    '#8E24AA', // Rich Purple
-    '#00ACC1', // Teal
-    '#F4511E', // Deep Orange
-    '#D81B60', // Deep Pink
-    '#4CAF50', // Medium Green
-    '#2196F3', // Light Blue
-    '#FF6F00', // Dark Orange
-    '#7B1FA2', // Deep Purple
+    '#3b6cff',
+    '#14a37f',
+    '#e08a1e',
+    '#d63b6a',
+    '#8a63d2',
+    '#1d9bb8',
+    '#c25b2a',
+    '#5d7a99',
 ];
 
 let colorIndex = 0;
@@ -62,6 +56,6 @@ export function mapPerformanceData(apiData: Record<string, Record<string, number
         data,
         borderColor: getNextDistinctColor(),
         backgroundColor: 'transparent',
-        tension: 0.3,
+        tension: 0,
     }));
 }

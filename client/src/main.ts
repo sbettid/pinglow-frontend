@@ -13,7 +13,11 @@ const vuetify = createVuetify({
     components,
     directives,
     theme: {
-        defaultTheme: 'system', // auto-detects system theme (light/dark)
+        defaultTheme: 'system',
+        themes: {
+            light: { dark: false, colors: { primary: '#2e5bff', surface: '#ffffff', background: '#f6f7f9' } },
+            dark: { dark: true, colors: { primary: '#6d8bff', surface: '#12151c', background: '#0b0d12' } },
+        },
     },
     icons: {
         defaultSet: 'mdi',
