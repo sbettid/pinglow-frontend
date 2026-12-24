@@ -319,6 +319,8 @@ const cardColor = computed(() => {
       return 'bg-red-lighten-4'
     case 'Pending':
       return 'bg-blue-lighten-4'
+    case 'Stale':
+      return 'bg-grey-lighten-2'
     default:
       return 'bg-purple-lighten-4'
   }
@@ -467,6 +469,8 @@ function getChipColor(status: string | undefined): string {
       return 'red'
     case 'Pending':
       return 'blue'
+    case 'Stale':
+      return 'grey'
     default:
       return 'purple'
   }

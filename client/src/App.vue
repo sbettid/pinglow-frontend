@@ -206,6 +206,8 @@ function getStatusColor(status: string): string {
       return 'red';
     case 'Pending':
       return 'blue';
+    case 'Stale':
+      return 'grey';
     default:
       return 'purple';
   }
@@ -223,6 +225,8 @@ function formatStatus(status: string): string {
       return 'Error';
     case 'Pending':
       return 'Pend';
+    case 'Stale':
+      return 'Stale';
     default:
       return status;
   }

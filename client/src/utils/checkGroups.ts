@@ -91,7 +91,7 @@ function summarizeStatuses(checks: CheckWithStatus[]): StatusCount[] {
         const status = check.status;
         counts.set(status, (counts.get(status) ?? 0) + 1);
     }
-    return ['Ok', 'Warning', 'Critical', 'CheckError', 'Pending']
+    return ['Ok', 'Warning', 'Critical', 'CheckError', 'Pending', 'Stale']
         .flatMap(status => {
             const count = counts.get(status);
             return count === undefined ? [] : [{ status, count }];
