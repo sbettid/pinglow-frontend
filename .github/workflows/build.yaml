@@ -6,7 +6,51 @@ on:
       - "v*"  # or your default branch
 
 jobs:
+  validate-release-version:
+    name: Validate release chart version
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Check chart appVersion
+      env:
+        RELEASE_TAG: ${{ github.ref_name }}
+      run: |
+        python - <<'PY'
+        import os
+        import re
+        from pathlib import Path
+
+        tag = os.environ["RELEASE_TAG"]
+        if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", tag):
+            raise SystemExit(f"Unsupported release tag: {tag}")
+
+        expected = tag.removeprefix("v")
+        chart = Path("chart/Chart.yaml").read_text()
+
+        def chart_value(key):
+            match = re.search(
+                rf'(?m)^{re.escape(key)}:\s*["\']?([^"\'\s#]+)',
+                chart,
+            )
+            if not match:
+                raise SystemExit(f"Could not find {key} in chart/Chart.yaml")
+            return match.group(1)
+
+        chart_app_version = chart_value("appVersion")
+
+        if chart_app_version.removeprefix("v") != expected:
+            raise SystemExit(
+                f"Chart appVersion {chart_app_version!r} does not match tag {tag}"
+            )
+
+        print(f"Chart appVersion {chart_app_version} matches tag {tag}")
+        PY
+
   build-and-push:
+    needs: validate-release-version
     runs-on: ubuntu-latest
 
     permissions:
