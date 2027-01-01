@@ -12,6 +12,11 @@ Select a check to inspect its latest result and performance data:
 
 ![Pinglow check details with performance chart](docs/screenshots/check-details.png)
 
+Administrators can manage connected Linux agents, inspect versions, and queue
+central upgrades from the Agents panel:
+
+![Pinglow agent management](docs/screenshots/agents.png)
+
 For the monitoring engine and deployment documentation, see the [Pinglow repository](https://github.com/sbettid/pinglow).
 
 ## Features
