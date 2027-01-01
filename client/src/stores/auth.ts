@@ -6,6 +6,7 @@ export const useAuthStore = defineStore('auth', {
     getters: {
         isAuthenticated: (state) => state.user !== null,
         canOperate: (state) => state.user?.role === 'operator' || state.user?.role === 'admin',
+        isAdmin: (state) => state.user?.role === 'admin',
     },
     actions: {
         async hydrate() {

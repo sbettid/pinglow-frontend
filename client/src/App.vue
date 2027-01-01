@@ -61,7 +61,7 @@
       </div>
 
       <template v-else>
-        <nav class="page-tabs" aria-label="Main navigation">
+        <nav v-if="auth.isAdmin" class="page-tabs" aria-label="Main navigation">
           <button :class="{ active: activePanel === 'checks' }" @click="activePanel = 'checks'">Checks</button>
           <button :class="{ active: activePanel === 'agents' }" @click="activePanel = 'agents'">Agents</button>
         </nav>
@@ -263,7 +263,7 @@
           </table>
         </section>
         </template>
-        <AgentPanel v-else :can-operate="auth.canOperate" />
+        <AgentPanel v-else :can-manage="auth.isAdmin" />
       </template>
     </main>
 

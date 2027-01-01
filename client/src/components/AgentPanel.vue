@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { enqueueAgentUpdate, getAgents, type AgentStatus } from '@/api/pinglow'
 
-const props = defineProps<{ canOperate: boolean }>()
+const props = defineProps<{ canManage: boolean }>()
 const agents = ref<AgentStatus[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -87,7 +87,7 @@ onUnmounted(() => {
           <td>
             <template v-if="!agent.container">
               <input v-model="targetVersion[agent.binding]" class="version-input" placeholder="v0.21.0" aria-label="Target version" />
-              <button class="btn primary" :disabled="!props.canOperate || !targetVersion[agent.binding] || updating.has(agent.binding)" @click="update(agent)">
+              <button class="btn primary" :disabled="!props.canManage || !targetVersion[agent.binding] || updating.has(agent.binding)" @click="update(agent)">
                 {{ updating.has(agent.binding) ? 'Queued…' : 'Upgrade' }}
               </button>
             </template>
