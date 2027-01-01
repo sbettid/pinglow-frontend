@@ -61,6 +61,12 @@
       </div>
 
       <template v-else>
+        <nav class="page-tabs" aria-label="Main navigation">
+          <button :class="{ active: activePanel === 'checks' }" @click="activePanel = 'checks'">Checks</button>
+          <button :class="{ active: activePanel === 'agents' }" @click="activePanel = 'agents'">Agents</button>
+        </nav>
+
+        <template v-if="activePanel === 'checks'">
         <section v-if="llamaMode" class="llama-card" :class="problemCount ? 'tone-warning' : 'tone-ok'">
           <LlamaSvg :size="72" sunglasses :worried="problemCount > 0" />
           <div>
@@ -256,6 +262,8 @@
             </tbody>
           </table>
         </section>
+        </template>
+        <AgentPanel v-else :can-operate="auth.canOperate" />
       </template>
     </main>
 
@@ -277,6 +285,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import CheckDetail from './components/CheckDetail.vue'
+import AgentPanel from './components/AgentPanel.vue'
 import TrendCell from './components/TrendCell.vue'
 import NextRun from './components/NextRun.vue'
 import type { Check, CheckWithStatus } from '@/types/Check'
@@ -297,6 +306,7 @@ const EVENTS_SHOWN = 10
 const UNGROUPED = '__ungrouped__'
 
 const auth = useAuthStore()
+const activePanel = ref<'checks' | 'agents'>('checks')
 const checks = ref<Check[]>([])
 const checksWithStatus = ref<CheckWithStatus[]>([])
 const loadingChecks = ref(true)
@@ -611,6 +621,9 @@ async function signOut() { await auth.logout() }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
 .search kbd { margin-right: 8px; padding: 0 5px; border: 1px solid var(--border-strong); border-radius: 4px; font: 11px var(--font-mono); color: var(--text-3); }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.page-tabs { display: flex; gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--border); }
+.page-tabs button { padding: 9px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-3); cursor: pointer; }
+.page-tabs button.active { border-bottom-color: var(--accent); color: var(--text); font-weight: 650; }
 .updated { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-3); margin-right: 2px; }
 .live { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
 .live.stale { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-bg); }
