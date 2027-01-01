@@ -4,17 +4,21 @@ import { enqueueAgentUpdate, getAgents, type AgentStatus } from '@/api/pinglow'
 
 const props = defineProps<{ canManage: boolean }>()
 const agents = ref<AgentStatus[]>([])
+const currentVersion = ref('')
 const loading = ref(true)
 const error = ref('')
 const targetVersion = ref<Record<string, string>>({})
 const updating = ref(new Set<string>())
+const choosingUpgrade = ref(new Set<string>())
 let timer: number | undefined
 
 const sortedAgents = computed(() => [...agents.value].sort((a, b) => a.agentId.localeCompare(b.agentId)))
 
 async function load() {
   try {
-    agents.value = await getAgents()
+    const response = await getAgents()
+    agents.value = response.agents
+    currentVersion.value = response.currentVersion
     error.value = ''
   } catch {
     error.value = 'Could not load agents.'
@@ -37,6 +41,16 @@ async function update(agent: AgentStatus) {
   }
 }
 
+function updateToCurrent(agent: AgentStatus) {
+  targetVersion.value[agent.binding] = currentVersion.value
+  choosingUpgrade.value.add(agent.binding)
+}
+
+function confirmUpgrade(agent: AgentStatus) {
+  choosingUpgrade.value.delete(agent.binding)
+  void update(agent)
+}
+
 onMounted(() => {
   void load()
   timer = window.setInterval(() => void load(), 30_000)
@@ -50,7 +64,7 @@ onUnmounted(() => {
   <section class="table-card agents-card">
     <div class="table-toolbar">
       <span class="table-title">Agents</span>
-      <span class="faint">{{ agents.length }} connected</span>
+      <span class="connection-summary"><span class="connection-count">{{ agents.length }}</span> connected</span>
       <span class="spacer" />
       <button class="btn ghost" :disabled="loading" @click="load">
         <v-icon icon="mdi-refresh" size="16" /> Refresh
@@ -75,22 +89,35 @@ onUnmounted(() => {
       <tbody>
         <tr v-for="agent in sortedAgents" :key="agent.binding">
           <td>
-            <div class="name">{{ agent.agentId }}</div>
+            <div class="agent-name-row">
+              <span class="name">{{ agent.agentId }}</span>
+              <span class="badge connected"><span class="status-dot" /> Connected</span>
+              <span v-if="agent.upgradeAvailable" class="badge upgrade">Upgrade available</span>
+            </div>
             <div class="faint mono">{{ agent.binding }}</div>
           </td>
-          <td>{{ agent.version }}</td>
+          <td>
+            <span class="version">{{ agent.version }}</span>
+            <span v-if="agent.upgradeAvailable" class="faint version-current">Current: {{ currentVersion }}</span>
+          </td>
           <td><span v-for="target in agent.targets" :key="target" class="target">{{ target }}</span></td>
           <td>
             <span v-if="agent.container" class="faint">Container · cannot self-update</span>
             <span v-else>Linux service</span>
           </td>
           <td>
-            <template v-if="!agent.container">
-              <input v-model="targetVersion[agent.binding]" class="version-input" placeholder="v0.21.0" aria-label="Target version" />
-              <button class="btn primary" :disabled="!props.canManage || !targetVersion[agent.binding] || updating.has(agent.binding)" @click="update(agent)">
-                {{ updating.has(agent.binding) ? 'Queued…' : 'Upgrade' }}
-              </button>
+            <template v-if="!agent.container && agent.upgradeAvailable">
+              <div v-if="choosingUpgrade.has(agent.binding)" class="upgrade-picker">
+                <select v-model="targetVersion[agent.binding]" aria-label="Target agent version">
+                  <option :value="currentVersion">{{ currentVersion }}</option>
+                </select>
+                <button class="btn primary" :disabled="!props.canManage || updating.has(agent.binding)" @click="confirmUpgrade(agent)">
+                  {{ updating.has(agent.binding) ? 'Queued…' : 'Upgrade' }}
+                </button>
+              </div>
+              <button v-else class="btn primary" :disabled="!props.canManage" @click="updateToCurrent(agent)">Choose upgrade</button>
             </template>
+            <span v-else-if="!agent.container" class="faint">Up to date</span>
             <span v-else class="faint">Managed by its container platform</span>
           </td>
         </tr>
@@ -101,12 +128,23 @@ onUnmounted(() => {
 
 <style scoped>
 .agents-card { min-height: 240px; }
+.connection-summary { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 10px; color: var(--text-3); }
+.connection-count { color: var(--text); font-weight: 700; font-size: 15px; }
+.agent-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; }
+.badge.connected { color: #8be0b2; background: rgba(46, 160, 104, .16); }
+.badge.upgrade { color: #ffd68a; background: rgba(202, 137, 31, .18); }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.version { display: block; font-weight: 650; }
+.version-current { display: block; margin-top: 3px; }
+.upgrade-picker { display: flex; gap: 7px; align-items: center; }
+.upgrade-picker select { min-width: 112px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
 .agents { width: 100%; border-collapse: collapse; }
 .agents th, .agents td { padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--line); }
 .agents th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
 .agents .name { font-weight: 650; }
 .mono { font-family: monospace; font-size: 12px; }
-.target { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 7px; border-radius: 999px; background: #eef2ff; }
+.target { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 7px; border-radius: 999px; color: #aebeff; background: rgba(86, 115, 240, .18); border: 1px solid rgba(86, 115, 240, .28); }
 .version-input { width: 116px; margin-right: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; }
 .empty-agents { min-height: 300px; flex-direction: column; }
 .empty-agents h2 { margin: 8px 0 4px; }

@@ -37,8 +37,8 @@ describe('getCheckHistory', () => {
         });
 
         it('loads connected agents', async () => {
-            getMock.mockResolvedValue({ data: [] });
-            await expect(getAgents()).resolves.toEqual([]);
+            getMock.mockResolvedValue({ data: { agents: [], currentVersion: '0.21.0' } });
+            await expect(getAgents()).resolves.toEqual({ agents: [], currentVersion: '0.21.0' });
             expect(getMock).toHaveBeenCalledWith('/agents');
         });
 

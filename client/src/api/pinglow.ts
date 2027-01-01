@@ -93,10 +93,16 @@ export type AgentStatus = {
     container: boolean;
     targets: string[];
     lastSeen: string;
+    upgradeAvailable: boolean;
 };
 
-export async function getAgents(): Promise<AgentStatus[]> {
-    const response = await axiosInstance.get<AgentStatus[]>('/agents');
+export type AgentsResponse = {
+    agents: AgentStatus[];
+    currentVersion: string;
+};
+
+export async function getAgents(): Promise<AgentsResponse> {
+    const response = await axiosInstance.get<AgentsResponse>('/agents');
     return response.data;
 }
 
