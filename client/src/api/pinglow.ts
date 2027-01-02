@@ -85,3 +85,34 @@ export async function processCheckResult(check: CheckWithStatus, payload: CheckR
     await axiosInstance.post<void>(baseUrl, payload);
     return;
 }
+
+export type AgentStatus = {
+    binding: string;
+    agentId: string;
+    version: string;
+    container: boolean;
+    targets: string[];
+    lastSeen: string;
+    upgradeAvailable: boolean;
+};
+
+export type AgentsResponse = {
+    agents: AgentStatus[];
+    currentVersion: string;
+};
+
+export async function getAgents(): Promise<AgentsResponse> {
+    const response = await axiosInstance.get<AgentsResponse>('/agents');
+    return response.data;
+}
+
+export async function getAgentVersions(binding: string): Promise<string[]> {
+    const response = await axiosInstance.get<string[]>(
+        `/agents/${encodeURIComponent(binding)}/versions`
+    );
+    return response.data;
+}
+
+export async function enqueueAgentUpdate(binding: string, version: string): Promise<void> {
+    await axiosInstance.post(`/agents/${encodeURIComponent(binding)}/update`, { version });
+}
