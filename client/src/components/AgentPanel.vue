@@ -10,6 +10,7 @@ const error = ref('')
 const targetVersion = ref<Record<string, string>>({})
 const availableVersions = ref<Record<string, string[]>>({})
 const loadingVersions = ref(new Set<string>())
+const versionErrors = ref<Record<string, string>>({})
 const updating = ref(new Set<string>())
 const choosingUpgrade = ref(new Set<string>())
 const queuedTargets = ref<Record<string, string>>({})
@@ -52,13 +53,14 @@ async function update(agent: AgentStatus) {
 
 async function chooseUpgrade(agent: AgentStatus) {
   loadingVersions.value.add(agent.binding)
+  delete versionErrors.value[agent.binding]
   try {
     const versions = await getAgentVersions(agent.binding)
     availableVersions.value[agent.binding] = versions
     targetVersion.value[agent.binding] = versions[0] ?? currentVersion.value
     choosingUpgrade.value.add(agent.binding)
   } catch {
-    error.value = `Could not load releases for ${agent.agentId}.`
+    versionErrors.value[agent.binding] = 'Could not load releases.'
   } finally {
     loadingVersions.value.delete(agent.binding)
   }
@@ -114,7 +116,7 @@ onUnmounted(() => {
           </td>
           <td>
             <span class="version">{{ agent.version }}</span>
-            <span v-if="agent.upgradeAvailable" class="faint version-current">{{ agent.version }} → {{ currentVersion }}</span>
+            <span v-if="agent.upgradeAvailable" class="faint version-current">Controller: {{ currentVersion }}</span>
           </td>
           <td><span v-for="target in agent.targets" :key="target" class="target">{{ target }}</span></td>
           <td>
@@ -137,6 +139,10 @@ onUnmounted(() => {
                 <button class="btn primary" :disabled="!props.canManage || updating.has(agent.binding)" @click="confirmUpgrade(agent)">
                   {{ updating.has(agent.binding) ? 'Queued…' : 'Upgrade' }}
                 </button>
+              </div>
+              <div v-else-if="versionErrors[agent.binding]" class="inline-error">
+                {{ versionErrors[agent.binding] }}
+                <button class="btn ghost" @click="chooseUpgrade(agent)">Retry</button>
               </div>
               <button v-else class="btn primary" :disabled="!props.canManage || loadingVersions.has(agent.binding)" @click="chooseUpgrade(agent)">
                 {{ loadingVersions.has(agent.binding) ? 'Loading…' : 'Choose upgrade' }}
@@ -166,6 +172,7 @@ onUnmounted(() => {
 .version-current { display: block; margin-top: 3px; }
 .upgrade-picker { display: flex; gap: 7px; align-items: center; }
 .upgrade-picker select { min-width: 112px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
+.inline-error { display: flex; align-items: center; gap: 6px; color: #ff9aa8; font-size: 12px; }
 .agents { width: 100%; border-collapse: collapse; }
 .agents th, .agents td { padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--line); }
 .agents th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
