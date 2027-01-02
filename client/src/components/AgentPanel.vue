@@ -8,6 +8,7 @@ const currentVersion = ref('')
 const loading = ref(true)
 const error = ref('')
 const targetVersion = ref<Record<string, string>>({})
+const availableVersions = ref<Record<string, string[]>>({})
 const updating = ref(new Set<string>())
 const choosingUpgrade = ref(new Set<string>())
 const queuedTargets = ref<Record<string, string>>({})
@@ -21,6 +22,7 @@ async function load() {
     agents.value = response.agents
     currentVersion.value = response.currentVersion
     for (const agent of agents.value) {
+      availableVersions.value[agent.binding] = [currentVersion.value]
       if (!agent.upgradeAvailable && queuedTargets.value[agent.binding] === agent.version) {
         delete queuedTargets.value[agent.binding]
       }
@@ -117,7 +119,11 @@ onUnmounted(() => {
             <template v-else-if="!agent.container && agent.upgradeAvailable">
               <div v-if="choosingUpgrade.has(agent.binding)" class="upgrade-picker">
                 <select v-model="targetVersion[agent.binding]" aria-label="Target agent version">
-                  <option :value="currentVersion">{{ currentVersion }}</option>
+                  <option
+                    v-for="version in availableVersions[agent.binding]"
+                    :key="version"
+                    :value="version"
+                  >{{ version }} (controller version)</option>
                 </select>
                 <button class="btn primary" :disabled="!props.canManage || updating.has(agent.binding)" @click="confirmUpgrade(agent)">
                   {{ updating.has(agent.binding) ? 'Queued…' : 'Upgrade' }}
@@ -135,8 +141,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.agents-card { min-height: 240px; padding: 0 4px 4px; }
-.connection-summary { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 10px; color: var(--text-3); }
+.agents-card { min-height: 240px; padding: 0 18px 18px; }
+.connection-summary { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 12px; padding: 4px 0; color: var(--text-3); }
 .connection-count { color: var(--text); font-weight: 700; font-size: 15px; }
 .agent-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; }
