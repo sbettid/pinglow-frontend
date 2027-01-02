@@ -106,6 +106,13 @@ export async function getAgents(): Promise<AgentsResponse> {
     return response.data;
 }
 
+export async function getAgentVersions(binding: string): Promise<string[]> {
+    const response = await axiosInstance.get<string[]>(
+        `/agents/${encodeURIComponent(binding)}/versions`
+    );
+    return response.data;
+}
+
 export async function enqueueAgentUpdate(binding: string, version: string): Promise<void> {
     await axiosInstance.post(`/agents/${encodeURIComponent(binding)}/update`, { version });
 }

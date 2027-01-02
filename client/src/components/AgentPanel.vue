@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { enqueueAgentUpdate, getAgents, type AgentStatus } from '@/api/pinglow'
+import { enqueueAgentUpdate, getAgents, getAgentVersions, type AgentStatus } from '@/api/pinglow'
 
 const props = defineProps<{ canManage: boolean }>()
 const agents = ref<AgentStatus[]>([])
@@ -9,6 +9,7 @@ const loading = ref(true)
 const error = ref('')
 const targetVersion = ref<Record<string, string>>({})
 const availableVersions = ref<Record<string, string[]>>({})
+const loadingVersions = ref(new Set<string>())
 const updating = ref(new Set<string>())
 const choosingUpgrade = ref(new Set<string>())
 const queuedTargets = ref<Record<string, string>>({})
@@ -22,7 +23,6 @@ async function load() {
     agents.value = response.agents
     currentVersion.value = response.currentVersion
     for (const agent of agents.value) {
-      availableVersions.value[agent.binding] = [currentVersion.value]
       if (!agent.upgradeAvailable && queuedTargets.value[agent.binding] === agent.version) {
         delete queuedTargets.value[agent.binding]
       }
@@ -50,9 +50,18 @@ async function update(agent: AgentStatus) {
   }
 }
 
-function updateToCurrent(agent: AgentStatus) {
-  targetVersion.value[agent.binding] = currentVersion.value
-  choosingUpgrade.value.add(agent.binding)
+async function chooseUpgrade(agent: AgentStatus) {
+  loadingVersions.value.add(agent.binding)
+  try {
+    const versions = await getAgentVersions(agent.binding)
+    availableVersions.value[agent.binding] = versions
+    targetVersion.value[agent.binding] = versions[0] ?? currentVersion.value
+    choosingUpgrade.value.add(agent.binding)
+  } catch {
+    error.value = `Could not load releases for ${agent.agentId}.`
+  } finally {
+    loadingVersions.value.delete(agent.binding)
+  }
 }
 
 function confirmUpgrade(agent: AgentStatus) {
@@ -123,13 +132,15 @@ onUnmounted(() => {
                     v-for="version in availableVersions[agent.binding]"
                     :key="version"
                     :value="version"
-                  >{{ version }} (controller version)</option>
+                  >{{ version }}</option>
                 </select>
                 <button class="btn primary" :disabled="!props.canManage || updating.has(agent.binding)" @click="confirmUpgrade(agent)">
                   {{ updating.has(agent.binding) ? 'Queued…' : 'Upgrade' }}
                 </button>
               </div>
-              <button v-else class="btn primary" :disabled="!props.canManage" @click="updateToCurrent(agent)">Choose upgrade</button>
+              <button v-else class="btn primary" :disabled="!props.canManage || loadingVersions.has(agent.binding)" @click="chooseUpgrade(agent)">
+                {{ loadingVersions.has(agent.binding) ? 'Loading…' : 'Choose upgrade' }}
+              </button>
             </template>
             <span v-else-if="!agent.container" class="faint">Up to date</span>
             <span v-else class="faint">Managed by its container platform</span>
@@ -141,7 +152,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.agents-card { min-height: 240px; padding: 0 18px 18px; }
+.agents-card { min-height: 240px; }
 .connection-summary { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 12px; padding: 4px 0; color: var(--text-3); }
 .connection-count { color: var(--text); font-weight: 700; font-size: 15px; }
 .agent-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
