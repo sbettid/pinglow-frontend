@@ -10,6 +10,7 @@ const error = ref('')
 const targetVersion = ref<Record<string, string>>({})
 const updating = ref(new Set<string>())
 const choosingUpgrade = ref(new Set<string>())
+const queuedTargets = ref<Record<string, string>>({})
 let timer: number | undefined
 
 const sortedAgents = computed(() => [...agents.value].sort((a, b) => a.agentId.localeCompare(b.agentId)))
@@ -19,6 +20,11 @@ async function load() {
     const response = await getAgents()
     agents.value = response.agents
     currentVersion.value = response.currentVersion
+    for (const agent of agents.value) {
+      if (!agent.upgradeAvailable && queuedTargets.value[agent.binding] === agent.version) {
+        delete queuedTargets.value[agent.binding]
+      }
+    }
     error.value = ''
   } catch {
     error.value = 'Could not load agents.'
@@ -33,6 +39,7 @@ async function update(agent: AgentStatus) {
   updating.value.add(agent.binding)
   try {
     await enqueueAgentUpdate(agent.binding, version)
+    queuedTargets.value[agent.binding] = version
     error.value = ''
   } catch {
     error.value = `Could not queue update for ${agent.agentId}.`
@@ -64,11 +71,8 @@ onUnmounted(() => {
   <section class="table-card agents-card">
     <div class="table-toolbar">
       <span class="table-title">Agents</span>
-      <span class="connection-summary"><span class="connection-count">{{ agents.length }}</span> connected</span>
+      <span class="connection-summary"><span class="connection-count">{{ agents.length }}</span> {{ agents.length === 1 ? 'agent' : 'agents' }} connected</span>
       <span class="spacer" />
-      <button class="btn ghost" :disabled="loading" @click="load">
-        <v-icon icon="mdi-refresh" size="16" /> Refresh
-      </button>
     </div>
 
     <div v-if="loading" class="state small"><v-progress-linear indeterminate color="primary" /></div>
@@ -92,13 +96,14 @@ onUnmounted(() => {
             <div class="agent-name-row">
               <span class="name">{{ agent.agentId }}</span>
               <span class="badge connected"><span class="status-dot" /> Connected</span>
-              <span v-if="agent.upgradeAvailable" class="badge upgrade">Upgrade available</span>
+              <span v-if="queuedTargets[agent.binding]" class="badge queued">Update queued · {{ queuedTargets[agent.binding] }}</span>
+              <span v-else-if="agent.upgradeAvailable" class="badge upgrade">Upgrade available</span>
             </div>
             <div class="faint mono">{{ agent.binding }}</div>
           </td>
           <td>
             <span class="version">{{ agent.version }}</span>
-            <span v-if="agent.upgradeAvailable" class="faint version-current">Current: {{ currentVersion }}</span>
+            <span v-if="agent.upgradeAvailable" class="faint version-current">{{ agent.version }} → {{ currentVersion }}</span>
           </td>
           <td><span v-for="target in agent.targets" :key="target" class="target">{{ target }}</span></td>
           <td>
@@ -106,7 +111,10 @@ onUnmounted(() => {
             <span v-else>Linux service</span>
           </td>
           <td>
-            <template v-if="!agent.container && agent.upgradeAvailable">
+            <template v-if="queuedTargets[agent.binding]">
+              <span class="queued-status">Waiting for agent</span>
+            </template>
+            <template v-else-if="!agent.container && agent.upgradeAvailable">
               <div v-if="choosingUpgrade.has(agent.binding)" class="upgrade-picker">
                 <select v-model="targetVersion[agent.binding]" aria-label="Target agent version">
                   <option :value="currentVersion">{{ currentVersion }}</option>
@@ -127,13 +135,15 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.agents-card { min-height: 240px; }
+.agents-card { min-height: 240px; padding: 0 4px 4px; }
 .connection-summary { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 10px; color: var(--text-3); }
 .connection-count { color: var(--text); font-weight: 700; font-size: 15px; }
 .agent-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; }
 .badge.connected { color: #8be0b2; background: rgba(46, 160, 104, .16); }
 .badge.upgrade { color: #ffd68a; background: rgba(202, 137, 31, .18); }
+.badge.queued { color: #c7d2fe; background: rgba(99, 102, 241, .18); }
+.queued-status { color: #c7d2fe; font-size: 12px; font-weight: 650; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .version { display: block; font-weight: 650; }
 .version-current { display: block; margin-top: 3px; }
